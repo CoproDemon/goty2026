@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Игры года — Конструктор</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #141414;
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 16px;
+  }
+
+  body.dragging-bg,
+  body.dragging-bg * {
+    user-select: none !important;
+    -webkit-user-select: none !important;
+  }
+
+  .card-viewport {
+    width: 100%;
+    max-width: 780px;
+    aspect-ratio: 1 / 1;
+    position: relative;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+    overflow: hidden;
+    background: #0e0e0e;
+  }
+
+  .card {
+    width: 1000px;
+    height: 1000px;
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: top left;
+    background: #0e0e0e;
+    overflow: hidden;
+  }
+
+  /* Верхняя полоска карточки */
+  .card-header {
+    position: relative;
+    width: 100%;
+    height: 310px;
+    background: #e3d8c1;
+    overflow: hidden;
+    z-index: 2;
+  }
+
+  /* Размытый шарик */
+  .header-circle {
+    position: absolute;
+    width: 390px;
+    height: 390px;
+    border-radius: 50%;
+    background: #b2e2c6;
+    left: 450px;
+    top: -30px;
+    filter: blur(18px);
+    pointer-events: none;
+  }
+
+  /* Встроенные полупрозрачные кнопки внутри шапки */
+  .header-controls {
+    position: absolute;
+    top: 16px;
+    right: 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 5;
+    opacity: 0.72;
+    transition: opacity 0.2s;
+  }
+
+  .card:hover .header-controls,
+  .header-controls:focus-within {
+    opacity: 1;
+  }
+
+  .in-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(18, 18, 18, 0.72);
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #f3f3f3;
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s;
+  }
+
+  .in-pill:hover {
+    background: rgba(18, 18, 18, 0.92);
+  }
+
+  .in-pill input[type="color"] {
+    width: 18px;
+    height: 18px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .in-pill-green {
+    background: rgba(22, 163, 74, 0.9);
+    border-color: rgba(34, 197, 94, 0.5);
+    color: #fff;
+    font-weight: 600;
+  }
+
+  .in-pill-green:hover {
+    background: rgba(21, 128, 61, 1);
+  }
+
+  input[type="file"] { display: none; }
+
+  .title-main {
+    position: absolute;
+    left: 38px;
+    top: 66px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 112px;
+    font-weight: 500;
+    line-height: 1;
+    color: #111;
+    letter-spacing: -1px;
+    outline: none;
+    white-space: nowrap;
+    border-radius: 4px;
+  }
+
+  .title-year {
+    position: absolute;
+    left: 148px;
+    top: 202px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 50px;
+    font-weight: 400;
+    line-height: 1;
+    color: #111;
+    outline: none;
+    border-radius: 4px;
+  }
+
+  .author-wrap {
+    position: absolute;
+    left: 526px;
+    top: 214px;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    z-index: 3;
+  }
+
+  .author-prefix {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 26px;
+    color: #111;
+    user-select: none;
+  }
+
+  .author-input {
+    background: rgba(0, 0, 0, 0.07);
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    border-radius: 4px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 26px;
+    color: #111;
+    padding: 3px 10px;
+    width: 340px;
+    outline: none;
+  }
+
+  .author-input::placeholder {
+    color: rgba(17, 17, 17, 0.35);
+  }
+
+  .author-input:focus {
+    background: rgba(0, 0, 0, 0.12);
+    border-color: rgba(0, 0, 0, 0.3);
+  }
+
+  .title-main:hover, .title-main:focus,
+  .title-year:hover, .title-year:focus {
+    background: rgba(0, 0, 0, 0.07);
+  }
+
+  /* Нижняя часть карточки */
+  .card-body {
+    position: relative;
+    width: 100%;
+    height: 690px;
+    display: flex;
+  }
+
+  .list-column {
+    width: 635px;
+    height: 100%;
+    padding: 32px 22px 28px 34px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    z-index: 3;
+  }
+
+  .list-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    height: 52px;
+  }
+
+  .list-num {
+    width: 58px;
+    text-align: right;
+    font-size: 31px;
+    font-weight: 800;
+    color: #ece8df;
+    flex-shrink: 0;
+    user-select: none;
+  }
+
+  .list-input {
+    flex: 1;
+    height: 46px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 4px;
+    outline: none;
+    color: #f5f2eb;
+    font-size: 26px;
+    font-weight: 600;
+    font-family: inherit;
+    padding: 0 14px;
+    transition: background 0.15s, border-color 0.15s;
+  }
+
+  .list-input:hover {
+    background: rgba(255, 255, 255, 0.09);
+  }
+
+  .list-input:focus {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.25);
+  }
+
+  /* Правая область с фоном */
+  .right-bg {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 365px;
+    height: 100%;
+    overflow: hidden;
+    background: radial-gradient(circle at 45% 35%, #c8beaa 0%, #595347 35%, #1d1c19 75%, #0c0c0c 100%);
+    cursor: grab;
+    user-select: none;
+  }
+
+  .right-bg:active { cursor: grabbing; }
+
+  .right-bg img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    user-select: none;
+    display: none;
+  }
+
+  .right-fade {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 140px;
+    height: 100%;
+    background: linear-gradient(to right, rgba(14,14,14,0.75), rgba(14,14,14,0));
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Встроенное управление фоном внутри правой колонки */
+  .bg-controls {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: rgba(18, 18, 18, 0.72);
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    padding: 8px 10px;
+    border-radius: 6px;
+    z-index: 5;
+    width: 146px;
+    opacity: 0.72;
+    transition: opacity 0.2s;
+    cursor: default;
+    user-select: none;
+  }
+
+  .card:hover .bg-controls,
+  .bg-controls:focus-within {
+    opacity: 1;
+  }
+
+  .bg-ctrl-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .bg-btn {
+    flex: 1;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font-size: 12px;
+    padding: 4px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+    text-align: center;
+  }
+
+  .bg-btn:hover {
+    background: rgba(255, 255, 255, 0.22);
+  }
+
+  .bg-clear {
+    background: rgba(185, 28, 28, 0.85);
+    border: none;
+    color: #fff;
+    width: 24px;
+    height: 24px;
+    border-radius: 4px;
+    font-size: 12px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .bg-clear:hover { background: #dc2626; }
+
+  .bg-slider {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 11px;
+    color: #ccc;
+  }
+
+  .bg-slider input[type="range"] {
+    width: 100%;
+    accent-color: #22c55e;
+    cursor: pointer;
+  }
+
+  /* Водяной знак DTF + мини-пипетка */
+  .watermark-wrap {
+    position: absolute;
+    right: 40px;
+    bottom: 36px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 5;
+  }
+
+  .wm-pipette {
+    position: relative;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    background: rgba(18, 18, 18, 0.72);
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #f3f3f3;
+    opacity: 0.7;
+    transition: opacity 0.2s, background 0.15s;
+    user-select: none;
+  }
+
+  .card:hover .wm-pipette,
+  .wm-pipette:hover,
+  .wm-pipette:focus-within {
+    opacity: 1;
+  }
+
+  .wm-pipette:hover {
+    background: rgba(18, 18, 18, 0.95);
+  }
+
+  .wm-pipette input[type="color"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .watermark {
+    font-size: 38px;
+    font-weight: 900;
+    color: #ffffff;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
+    outline: none;
+    border-radius: 4px;
+    padding: 0 4px;
+    line-height: 1;
+  }
+
+  .watermark:hover, .watermark:focus {
+    background: rgba(255, 255, 255, 0.12);
+  }
+</style>
+</head>
+<body>
+
+<div class="card-viewport" id="viewport">
+  <div class="card" id="card">
+    <div class="card-header" id="cardHeader">
+      <div class="header-circle" id="headerCircle"></div>
+
+      <!-- Кнопки управления внутри шапки -->
+      <div class="header-controls">
+        <label class="in-pill">
+          Полоска <input type="color" id="headerColor" value="#e3d8c1">
+        </label>
+        <label class="in-pill">
+          Шарик <input type="color" id="circleColor" value="#b2e2c6">
+        </label>
+        <button class="in-pill in-pill-green" id="downloadBtn">Скачать PNG</button>
+      </div>
+
+      <div class="title-main" contenteditable="true" id="titleMain">ИГРЫ ГОДА</div>
+      <div class="title-year" contenteditable="true" id="titleYear">2026</div>
+      <div class="author-wrap">
+        <span class="author-prefix">ОТ</span>
+        <input class="author-input" type="text" id="authorInput" placeholder="Никнейм...">
+      </div>
+    </div>
+
+    <div class="card-body">
+      <div class="list-column" id="listColumn"></div>
+
+      <div class="right-bg" id="rightBg" title="Перетащите фото сюда или двигайте мышкой">
+        <img id="bgImg" alt="" draggable="false">
+        <div class="right-fade" id="rightFade"></div>
+
+        <!-- Управление фоном внутри правой части -->
+        <div class="bg-controls" id="bgControls">
+          <div class="bg-ctrl-row">
+            <label class="bg-btn">
+              Сменить фон
+              <input type="file" id="bgUpload" accept="image/*">
+            </label>
+            <button class="bg-clear" id="clearBgBtn" title="Убрать фото">✕</button>
+          </div>
+          <div class="bg-slider">
+            <span>Масштаб</span>
+            <input type="range" id="imgZoom" min="50" max="250" value="100">
+          </div>
+          <div class="bg-slider">
+            <span>Тень стыка</span>
+            <input type="range" id="imgFade" min="0" max="100" value="65">
+          </div>
+        </div>
+      </div>
+
+      <div class="watermark-wrap">
+        <label class="wm-pipette" title="Изменить цвет подписи">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m2 22 1-1h3l9-9"/>
+            <path d="M3 21v-3l9-9"/>
+            <path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/>
+          </svg>
+          <input type="color" id="watermarkColor" value="#ffffff">
+        </label>
+        <div class="watermark" contenteditable="true" id="watermark">DTF</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const viewport = document.getElementById('viewport');
+  const card = document.getElementById('card');
+  const cardHeader = document.getElementById('cardHeader');
+  const headerCircle = document.getElementById('headerCircle');
+  const listColumn = document.getElementById('listColumn');
+  const rightBg = document.getElementById('rightBg');
+  const rightFade = document.getElementById('rightFade');
+  const bgImg = document.getElementById('bgImg');
+  const bgControls = document.getElementById('bgControls');
+  const watermarkEl = document.getElementById('watermark');
+  const watermarkColorInput = document.getElementById('watermarkColor');
+
+  const inputs = [];
+  for (let i = 1; i <= 10; i++) {
+    const row = document.createElement('div');
+    row.className = 'list-row';
+    row.innerHTML = `
+      <div class="list-num">${i}.</div>
+      <input class="list-input" type="text" aria-label="Игра ${i}">
+    `;
+    listColumn.appendChild(row);
+    inputs.push(row.querySelector('input'));
+  }
+
+  function fitCard() {
+    const scale = viewport.clientWidth / 1000;
+    card.style.transform = `scale(${scale})`;
+  }
+  window.addEventListener('resize', fitCard);
+  fitCard();
+
+  document.getElementById('headerColor').addEventListener('input', e => {
+    cardHeader.style.background = e.target.value;
+  });
+
+  document.getElementById('circleColor').addEventListener('input', e => {
+    headerCircle.style.background = e.target.value;
+  });
+
+  watermarkColorInput.addEventListener('input', e => {
+    watermarkEl.style.color = e.target.value;
+  });
+
+  let imgState = { loaded: false, x: 0, y: 0, zoom: 1, fade: 0.65, naturalW: 0, naturalH: 0 };
+
+  function updateImgTransform() {
+    if (!imgState.loaded) return;
+    const areaW = 365;
+    const areaH = 690;
+    const baseScale = Math.max(areaW / imgState.naturalW, areaH / imgState.naturalH);
+    const scale = baseScale * imgState.zoom;
+    const w = imgState.naturalW * scale;
+    const h = imgState.naturalH * scale;
+    const left = (areaW - w) / 2 + imgState.x;
+    const top = (areaH - h) / 2 + imgState.y;
+
+    bgImg.style.width = w + 'px';
+    bgImg.style.height = h + 'px';
+    bgImg.style.left = left + 'px';
+    bgImg.style.top = top + 'px';
+  }
+
+  function loadBgFile(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      bgImg.onload = () => {
+        imgState.loaded = true;
+        imgState.x = 0;
+        imgState.y = 0;
+        imgState.zoom = 1;
+        imgState.naturalW = bgImg.naturalWidth;
+        imgState.naturalH = bgImg.naturalHeight;
+        bgImg.style.display = 'block';
+        document.getElementById('imgZoom').value = 100;
+        updateImgTransform();
+      };
+      bgImg.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  document.getElementById('bgUpload').addEventListener('change', e => loadBgFile(e.target.files[0]));
+
+  document.getElementById('clearBgBtn').addEventListener('click', () => {
+    imgState.loaded = false;
+    bgImg.style.display = 'none';
+    bgImg.src = '';
+  });
+
+  rightBg.addEventListener('dragover', e => e.preventDefault());
+  rightBg.addEventListener('drop', e => {
+    e.preventDefault();
+    if (e.dataTransfer.files.length) loadBgFile(e.dataTransfer.files[0]);
+  });
+
+  document.getElementById('imgZoom').addEventListener('input', e => {
+    imgState.zoom = Number(e.target.value) / 100;
+    updateImgTransform();
+  });
+
+  document.getElementById('imgFade').addEventListener('input', e => {
+    imgState.fade = Number(e.target.value) / 100;
+    rightFade.style.background = `linear-gradient(to right, rgba(14,14,14,${imgState.fade}), rgba(14,14,14,0))`;
+  });
+
+  bgControls.addEventListener('mousedown', e => e.stopPropagation());
+
+  let dragging = false, startX = 0, startY = 0;
+  rightBg.addEventListener('mousedown', e => {
+    if (!imgState.loaded) return;
+    e.preventDefault();
+    if (window.getSelection) {
+      window.getSelection().removeAllRanges();
+    }
+    dragging = true;
+    document.body.classList.add('dragging-bg');
+    const scale = viewport.clientWidth / 1000;
+    startX = e.clientX / scale - imgState.x;
+    startY = e.clientY / scale - imgState.y;
+  });
+
+  window.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    e.preventDefault();
+    const scale = viewport.clientWidth / 1000;
+    imgState.x = e.clientX / scale - startX;
+    imgState.y = e.clientY / scale - startY;
+    updateImgTransform();
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (!dragging) return;
+    dragging = false;
+    document.body.classList.remove('dragging-bg');
+  });
+
+  document.getElementById('downloadBtn').addEventListener('click', () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1000;
+    canvas.height = 1000;
+    const ctx = canvas.getContext('2d');
+
+    const headerH = 310;
+    const splitX = 635;
+
+    ctx.fillStyle = '#0e0e0e';
+    ctx.fillRect(0, headerH, 1000, 1000 - headerH);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(splitX, headerH, 365, 690);
+    ctx.clip();
+
+    if (imgState.loaded) {
+      const baseScale = Math.max(365 / imgState.naturalW, 690 / imgState.naturalH);
+      const scale = baseScale * imgState.zoom;
+      const w = imgState.naturalW * scale;
+      const h = imgState.naturalH * scale;
+      const x = splitX + (365 - w) / 2 + imgState.x;
+      const y = headerH + (690 - h) / 2 + imgState.y;
+      ctx.drawImage(bgImg, x, y, w, h);
+    } else {
+      const grad = ctx.createRadialGradient(splitX + 365 * 0.45, headerH + 690 * 0.35, 20, splitX + 365 * 0.45, headerH + 690 * 0.35, 310);
+      grad.addColorStop(0, '#c8beaa');
+      grad.addColorStop(0.35, '#595347');
+      grad.addColorStop(0.75, '#1d1c19');
+      grad.addColorStop(1, '#0c0c0c');
+      ctx.fillStyle = grad;
+      ctx.fillRect(splitX, headerH, 365, 690);
+    }
+
+    if (imgState.fade > 0) {
+      const fadeGrad = ctx.createLinearGradient(splitX, 0, splitX + 140, 0);
+      fadeGrad.addColorStop(0, `rgba(14, 14, 14, ${imgState.fade})`);
+      fadeGrad.addColorStop(1, 'rgba(14, 14, 14, 0)');
+      ctx.fillStyle = fadeGrad;
+      ctx.fillRect(splitX, headerH, 140, 690);
+    }
+    ctx.restore();
+
+    ctx.fillStyle = document.getElementById('headerColor').value;
+    ctx.fillRect(0, 0, 1000, headerH);
+
+    ctx.save();
+    ctx.filter = 'blur(18px)';
+    ctx.fillStyle = document.getElementById('circleColor').value;
+    ctx.beginPath();
+    ctx.arc(645, 165, 195, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = '#111111';
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+
+    ctx.font = '500 112px Georgia, "Times New Roman", serif';
+    ctx.fillText(document.getElementById('titleMain').textContent, 38, 172);
+
+    ctx.font = '400 50px Georgia, "Times New Roman", serif';
+    ctx.fillText(document.getElementById('titleYear').textContent, 148, 250);
+
+    const authorNick = document.getElementById('authorInput').value.trim();
+    ctx.font = '400 26px Georgia, "Times New Roman", serif';
+    ctx.fillText(authorNick ? `ОТ ${authorNick}` : 'ОТ', 526, 248);
+
+    const startY = 380;
+    const stepY = 63.5;
+    for (let i = 0; i < 10; i++) {
+      const y = startY + i * stepY;
+      ctx.fillStyle = '#ece8df';
+      ctx.font = '800 31px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(`${i + 1}.`, 92, y);
+
+      const val = inputs[i].value.trim();
+      if (val) {
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#f5f2eb';
+        ctx.font = '600 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText(val, 118, y - 1, splitX - 135);
+      }
+    }
+
+    const wm = watermarkEl.textContent.trim();
+    if (wm) {
+      ctx.save();
+      ctx.textAlign = 'right';
+      ctx.fillStyle = watermarkColorInput.value;
+      ctx.font = '900 38px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.shadowColor = 'rgba(0,0,0,0.75)';
+      ctx.shadowBlur = 12;
+      ctx.fillText(wm, 956, 962);
+      ctx.restore();
+    }
+
+    const link = document.createElement('a');
+    link.download = `top-games-${document.getElementById('titleYear').textContent.trim() || '2026'}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  });
+</script>
+</body>
+</html>
